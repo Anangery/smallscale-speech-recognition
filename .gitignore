@@ -1,0 +1,17 @@
+# virtual environment
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# data and cached features (big, and easy to regenerate)
+data/
+*.tar.gz
+*.npy
+*.npz
+
+# editor swap files
+*.swp
