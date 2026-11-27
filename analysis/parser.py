@@ -5,12 +5,14 @@ import matplotlib.pyplot as plt
 import os
 from pyfilterbank.melbank import compute_melmat
 from scipy import fftpack
+import pickle
+from sklearn.model_selection import train_test_split
 
 class ProcessedData():
     def __init__(self, audio_data, path):
         self.audio_data = audio_data[0]
         self.sampling_rate = audio_data[1]
-        self.label = path[5:]
+        self.label = Path(path).parent.name
 
 
         self.overlap = 0.8
@@ -25,7 +27,8 @@ class ProcessedData():
 
     @property
     def processed_data(self):
-        return self.process()
+        N_MFCC = 14
+        return self.process()[:, :N_MFCC]
 
     @property
     def windowed_data(self) -> list:
@@ -112,6 +115,31 @@ def extract_audio(data_folder: Path, extension: str = ".wav", max_files: int = 9
         i=0
     
     return audio_files
+
+def load_data(data: dict) -> tuple:
+    X, y = [], []
+
+    if os.path.exists(Path("data/parsed_data.pkl")):
+        with open("data/parsed_data.pkl", "rb") as file:
+            X, y = pickle.load(file)
+    else:
+        for datapoint_path, datapoint_data in data.items():
+
+            data_processed = ProcessedData(datapoint_data, datapoint_path)
+
+            X.append(summarise(data_processed.processed_data))
+            y.append(data_processed.label)
+
+        with open("data/parsed_data.pkl", "wb") as file:
+            pickle.dump((X, y), file)
+
+    
+    
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=50
+    )
+
+    return X_train, X_test, y_train, y_test
 
 
 
