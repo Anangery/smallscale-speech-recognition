@@ -1,4 +1,4 @@
-from analysis.mfcc import ProcessedData, extract_audio
+from analysis.parser import ProcessedData, extract_audio
 from pathlib import Path
 
 

@@ -38,6 +38,7 @@ platformdirs==4.14.8
 pooch==1.9.0
 protobuf==7.36.2
 pycparser==3.12
+pyfilterbank @ git+https://github.com/SiggiGue/pyfilterbank.git@db0831db555b442bffa36f4849db7a36a3e0dae4
 Pygments==2.21.0
 pyparsing==3.3.3
 python-dateutil==4.0.0
