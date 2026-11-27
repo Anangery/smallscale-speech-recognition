@@ -5,6 +5,8 @@ import numpy as np
 from pathlib import Path
 import matplotlib.pyplot as plt
 import os
+from pyfilterbank.melbank import compute_melmat
+from scipy import fftpack
 
 class ProcessedData():
     def __init__(self, audio_data, path):
@@ -12,25 +14,43 @@ class ProcessedData():
         self.sampling_rate = audio_data[1]
         self.label = path[5:]
 
-        self.overlap = 0.7
+
+        self.overlap = 0.8
         self.frame_size = 20
 
         self.hop = int(self.sampling_rate * (self.frame_size/1000)) * (1-self.overlap)
+        self.datapoints_per_frame = int(self.sampling_rate * (self.frame_size/1000))
+        self.n_of_frames = int(max(0, (self.audio_data.size - self.datapoints_per_frame) // self.hop))
 
         self.length_s = audio_data[0].size / self.sampling_rate
 
 
     @property
-    def procecced_data(self):
-        return self.process(self.audio_data)
+    def processed_data(self):
+        return self.process()
 
     @property
-    def windowed_data(self):
+    def windowed_data(self) -> list:
         return self.frame_and_window()
 
     @property
-    def fft_log_power_transform(self) -> np.ndarray:
-        return 10 * np.log10(np.fft.rfft(self.windowed_data).real ** 2)
+    def fft_power_transform(self) -> np.ndarray:
+        return np.fft.rfft(self.windowed_data).real ** 2
+
+    @property
+    def mel_filtered_transform(self) -> np.matrix:
+        fft_transform = np.asmatrix(self.fft_power_transform)
+        melmat_matrix = compute_melmat(num_fft_bands=(self.datapoints_per_frame // 2 + 1),
+                            sample_rate=self.sampling_rate,
+                            num_mel_bands=24,
+                            freq_min=0,
+                            freq_max=self.sampling_rate // 2
+        )[0]
+        return fft_transform @ melmat_matrix.T
+
+    @property
+    def log_mel(self) -> np.matrix:
+        return 10 * np.log10(np.maximum(self.mel_filtered_transform, 1e-10))
 
 
     # FUNCTIONS 
@@ -42,16 +62,13 @@ class ProcessedData():
             output: list;   Outputs a tuple containing the processed signal data, and the length in seconds
         """
         output = []
+        
 
-        datapoints_per_frame = int(self.sampling_rate * (self.frame_size/1000))
+        window = np.hamming(self.datapoints_per_frame)
 
-        n_of_frames = int(max(0, (self.audio_data.size - datapoints_per_frame) // self.hop))
-
-        window = np.hamming(datapoints_per_frame)
-
-        for i in range(n_of_frames):
+        for i in range(self.n_of_frames):
             pointer = int(i*self.hop)
-            end = int(pointer + datapoints_per_frame)
+            end = int(pointer + self.datapoints_per_frame)
 
             windowed_signal = self.audio_data[pointer:end] * window
 
@@ -59,8 +76,9 @@ class ProcessedData():
 
         return output
 
-    def process(self, to_process):
-        return to_process
+    def process(self):
+        cosine_transfer = fftpack.dct(self.log_mel)
+        return cosine_transfer
 
 
 
@@ -70,7 +88,7 @@ def extract_audio(data_folder: Path, extension: str = ".wav", max_files: int = 9
 
     Arguments:
         data_folder: Path;  The folder containing the data. It gets looped through recursively to find the audio files.
-        extension: str;     The extension of the audio files that will be extracted. Default: .wav
+        extension: str;     Thelog_mel extension of the audio files that will be extracted. Default: .wav
         max_files: int;     The maximum files per folder the program will run through, to limit the amount of files extracted.
     
     Output:
@@ -89,16 +107,23 @@ def extract_audio(data_folder: Path, extension: str = ".wav", max_files: int = 9
         i=0
     
     return audio_files
-    
-
-
-def mfcc():
-    print("This function does the mfcc thing!!!")
 
 
 
 if __name__ == "__main__":
     audio_files = extract_audio(Path("data"), max_files=2)
-    datapoint = "data/stop/617de221_nohash_0.wav"
+    datapoint = "data/yes/617de221_nohash_0.wav"
 
     audio = ProcessedData(audio_files[datapoint], datapoint)
+
+    new_data = audio.log_mel
+
+    matrix_data = np.asmatrix(new_data)
+
+    seconds = (audio.length_s)
+
+    plt.imshow(np.transpose(matrix_data)[::-1], extent=[0, seconds, 0, 4000], cmap='magma',
+            vmin=0, vmax=50, aspect='auto')
+    plt.colorbar()
+
+    plt.savefig("hi.png", dpi=150)
