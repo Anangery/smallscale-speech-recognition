@@ -44,7 +44,7 @@ def frame_and_window(audio_data: np.ndarray, size: int = 20, sampling_rate: int 
         overlap: float;         The percentage of overlap with the previous segment.
     
     Output:
-        output: list;           Outputs a list of tuples containing the processed signal data.
+        output: list;           Outputs a tuple containing the processed signal data, and the length in seconds
     """
     output = []
 
@@ -63,7 +63,8 @@ def frame_and_window(audio_data: np.ndarray, size: int = 20, sampling_rate: int 
 
         output.append(windowed_signal)
 
-    return output
+    return output, len(audio_data) / sampling_rate
+
 
 def mfcc():
     print("This function does the mfcc thing!!!")
@@ -73,7 +74,7 @@ def mfcc():
 if __name__ == "__main__":
     audio_files = extract_audio(Path("data"), max_files=2)
 
-    data = frame_and_window(audio_files["data/stop/617de221_nohash_0.wav"][0], size=10, sampling_rate=audio_files["data/stop/617de221_nohash_0.wav"][1])
+    data = frame_and_window(audio_files["data/stop/617de221_nohash_0.wav"][0], size=15, sampling_rate=audio_files["data/stop/617de221_nohash_0.wav"][1])[0]
 
     new_data = [np.abs(np.fft.rfft(frame)) ** 2 for frame in data]
 
@@ -81,7 +82,7 @@ if __name__ == "__main__":
 
     seconds = (len(audio_files["data/stop/617de221_nohash_0.wav"][0])/16_000)
 
-    plt.imshow(np.transpose(matrix_data)[::-1], extent=[0, seconds, 0, 4000], cmap='jet',
+    plt.imshow(np.transpose(matrix_data)[::-1], extent=[0, seconds, 0, 4000], cmap='plasma',
             vmin=0, vmax=100, aspect='auto')
     plt.colorbar()
 
