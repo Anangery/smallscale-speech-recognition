@@ -36,7 +36,7 @@ class ProcessedData():
 
     @property
     def fft_power_transform(self) -> np.ndarray:
-        return np.abs(np.fft.rfft(self.windowed_data).real) ** 2
+        return np.abs(np.fft.rfft(self.windowed_data)) ** 2
 
     @property
     def mel_filtered_transform(self) -> np.ndarray:
@@ -116,18 +116,46 @@ def extract_audio(data_folder: Path, extension: str = ".wav", max_files: int = 9
     
     return audio_files
 
-def load_data(data: dict) -> tuple:
+def pad_audio(audio, target=16_000):
+    if len(audio) >= target:
+        return audio[:target]
+    else:
+        return np.pad(audio, (0,target - len(audio)))
+
+def summarise(mfcc):
+    return np.concatenate([mfcc.mean(axis=0), mfcc.std(axis=0)])
+
+def load_data(data_folder: Path, test_size: float=0.2) -> tuple:
+    """
+    Loads the data in a way appropriate for an ML model.
+
+    Arguments:
+        data: dict;         Data in the format given by the function extract_audio.
+        test_size: float;   Amount of data saved for testing. 0.2 by default.
+
+    Output:
+        X_train,
+        X_test,
+        y_train,
+        y_test;             Data (X) and annotations (y) split by training and testing.
+    """
     X, y = [], []
 
+    # First checks for saved data before loading it
     if os.path.exists(Path("data/parsed_data.pkl")):
         with open("data/parsed_data.pkl", "rb") as file:
             X, y = pickle.load(file)
     else:
+        data = extract_audio(data_folder)
         for datapoint_path, datapoint_data in data.items():
 
-            data_processed = ProcessedData(datapoint_data, datapoint_path)
+            print(datapoint_data[0])
+            new_datapoint_data = pad_audio(datapoint_data[0]), datapoint_data[1]
+            data_processed = ProcessedData(new_datapoint_data, datapoint_path)
+            data_processed.overlap = 0.5
+            data_processed.frame_size = 50
 
-            X.append(summarise(data_processed.processed_data))
+            X.append(data_processed.processed_data[:, :14].flatten())
             y.append(data_processed.label)
 
         with open("data/parsed_data.pkl", "wb") as file:
@@ -136,7 +164,7 @@ def load_data(data: dict) -> tuple:
     
     
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=50
+        X, y, test_size=test_size, random_state=50
     )
 
     return X_train, X_test, y_train, y_test
@@ -149,7 +177,7 @@ if __name__ == "__main__":
 
     audio = ProcessedData(audio_files[datapoint], datapoint)
 
-    new_data = audio.processed_data[:, :14]
+    new_data = audio.log_mel
 
     matrix_data = np.asmatrix(new_data)
 
