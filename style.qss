@@ -2,7 +2,7 @@ QMainWindow, #centralwidget {
     background: #1e1f29;
 }
 
-QTextBrowser#Title {
+QTextBrowser {
     background: #2a2b3a;
     color: #e6e6f0;
     border: 1px solid #3b3d52;

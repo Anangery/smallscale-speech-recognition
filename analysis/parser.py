@@ -9,7 +9,7 @@ import pickle
 from sklearn.model_selection import train_test_split
 
 class ProcessedData():
-    def __init__(self, audio_data, path):
+    def __init__(self, audio_data, path, overlap=0.8, frame_size=20):
         self.audio_data = audio_data[0]
         self.sampling_rate = audio_data[1]
         self.label = Path(path).parent.name
@@ -125,7 +125,7 @@ def pad_audio(audio, target=16_000):
 def summarise(mfcc):
     return np.concatenate([mfcc.mean(axis=0), mfcc.std(axis=0)])
 
-def load_data(data_folder: Path, test_size: float=0.2) -> tuple:
+def load_data(data_folder: Path, test_size: float=0.2, type: str = "padded") -> tuple:
     """
     Loads the data in a way appropriate for an ML model.
 
@@ -149,14 +149,22 @@ def load_data(data_folder: Path, test_size: float=0.2) -> tuple:
         data = extract_audio(data_folder)
         for datapoint_path, datapoint_data in data.items():
 
-            print(datapoint_data[0])
-            new_datapoint_data = pad_audio(datapoint_data[0]), datapoint_data[1]
-            data_processed = ProcessedData(new_datapoint_data, datapoint_path)
-            data_processed.overlap = 0.5
-            data_processed.frame_size = 50
+            if type == "padded":
+                print(datapoint_data[0])
+                padded_data = pad_audio(datapoint_data[0]), datapoint_data[1]
+                data_processed = ProcessedData(padded_data, datapoint_path)
+                data_processed.overlap = 0.5
+                data_processed.frame_size = 50
 
-            X.append(data_processed.processed_data[:, :14].flatten())
-            y.append(data_processed.label)
+                X.append(data_processed.processed_data[:, :14].flatten())
+                y.append(data_processed.label)
+            if type == "mean_std":
+                data_processed = ProcessedData(datapoint_data, datapoint_path)
+                data_processed.overlap = 0.8
+                data_processed.frame_size = 20
+
+                X.append(summarise(data_processed.processed_data[:, :14]))
+                y.append(data_processed.label)
 
         with open("data/parsed_data.pkl", "wb") as file:
             pickle.dump((X, y), file)

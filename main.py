@@ -43,7 +43,8 @@ class Recorder(QtWidgets.QMainWindow):
 
     def on_analysis(self):
         self.startAnalysis.setEnabled(False)
-        analyse_fragment()
+        output = analyse_fragment()
+        self.output.setPlainText(output)
         self.startAnalysis.setEnabled(True)
 
 
@@ -85,7 +86,8 @@ def analyse_fragment(path=Path("test")):
     processed.frame_size = 50
     processed.overlap = 0.5
 
-    print(model.predict(processed.processed_data[:,:14].flatten().reshape(1, -1))[0])
+    output = model.predict(processed.processed_data[:,:14].flatten().reshape(1, -1))[0]
+    return output
 
 
 
