@@ -1,12 +1,51 @@
-from tkinter import *
-from tkinter import ttk
 import pickle
 from pathlib import Path
 from analysis.parser import ProcessedData, extract_audio, summarise, pad_audio
 import numpy as np
+from PyQt6 import QtWidgets, QtCore, uic
+import sys
 
 import pyaudio
 import wave
+import sounddevice as sd
+
+class Recorder(QtWidgets.QMainWindow):
+    def __init__(self):
+        super().__init__()
+        uic.loadUi("main_window.ui", self)
+        self.setStyleSheet(Path("style.qss").read_text())
+        
+        self.recordFragment.clicked.connect(self.on_record)
+        self.startAnalysis.clicked.connect(self.on_analysis)
+        
+        self.level = 0.0
+
+        self.stream = sd.InputStream(channels=1, samplerate=16000,
+                                     blocksize=1024, callback=self.on_audio)
+        self.stream.start()
+
+        self.timer = QtCore.QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(30)
+
+    def on_audio(self, indata, frames, time, status):
+        # runs in the audio thread: don't touch widgets here
+        self.level = float(np.sqrt(np.mean(indata**2)))
+
+    def refresh(self):
+        db = 20 * np.log10(max(self.level, 1e-6))
+        self.audioLevel.setValue(int(np.clip((db + 60) / 60 * 100, 0, 100)))
+
+    def on_record(self):
+        self.recordFragment.setEnabled(False)
+        record_audio()
+        self.recordFragment.setEnabled(True)
+
+    def on_analysis(self):
+        self.startAnalysis.setEnabled(False)
+        analyse_fragment()
+        self.startAnalysis.setEnabled(True)
+
 
 def record_audio(sr=16_000, length = 1):
     CHUNK = 1024
@@ -36,28 +75,25 @@ def record_audio(sr=16_000, length = 1):
 
     print(f"Audio saved to output.wav")
 
+def analyse_fragment(path=Path("test")):
+    with open("models/MLPC_PAD.pkl", 'rb') as f:
+        model = pickle.load(f)
 
-
-def main() -> None:
-    root = Tk()
-    frm = ttk.Frame(root, padding=10)
-    frm.grid()
-    ttk.Label(frm, text="Hello World!").grid(column=0, row=0)
-    ttk.Button(frm, text="Record", command=record_audio).grid(column=0, row=1)
-    ttk.Button(frm, text="Process", command=root.destroy).grid(column=0, row=2)
-    root.mainloop()
-
-
-    with open("models/MLPC_PAD.pkl", 'rb') as file:
-        model = pickle.load(file)
-    
-    data = extract_audio(Path("test"))
+    data = extract_audio(path)
     padded_data = (pad_audio(data["test/output.wav"][0]), 16_000)
     processed = ProcessedData(padded_data, Path("test/output.wav"))
     processed.frame_size = 50
     processed.overlap = 0.5
 
     print(model.predict(processed.processed_data[:,:14].flatten().reshape(1, -1))[0])
+
+
+
+def main() -> None:
+    print("hi")
+    app = QtWidgets.QApplication(sys.argv)
+    w = Recorder(); w.show()
+    sys.exit(app.exec())
 
 
 
