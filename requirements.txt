@@ -60,6 +60,9 @@ pycparser==3.12
 pyfilterbank @ git+https://github.com/SiggiGue/pyfilterbank.git@db0831db555b442bffa36f4849db7a36a3e0dae4
 Pygments==2.21.0
 pyparsing==3.3.3
+PyQt6==6.12.1
+PyQt6-Qt6==6.12.1
+PyQt6_sip==13.13.1
 python-dateutil==4.0.0
 pyzmq==27.3.0
 requests==2.34.2
@@ -67,6 +70,7 @@ rich==15.0.0
 scikit-learn==1.9.1
 scipy==1.18.1
 six==1.17.0
+sounddevice==0.5.6
 soundfile==0.14.0
 soxr==1.1.0
 stack-data==0.6.3
